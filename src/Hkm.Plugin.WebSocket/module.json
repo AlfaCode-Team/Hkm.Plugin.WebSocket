@@ -1,0 +1,19 @@
+{
+  "name": "websocket",
+  "version": "1.0.0",
+  "solves": "websocket.protocol",
+  "type": "module",
+
+  "description": "The RFC 6455 upgrade handshake and frame codec, over a transport connection the HTTP plugin hands over.",
+
+  "requires": ["http.protocol"],
+  "exposes": ["IWebSocket", "WebSocketOptions"],
+
+  "config": [
+    { "key": "WEBSOCKET_MAX_MESSAGE_BYTES", "type": "int", "default": 1048576 },
+    { "key": "WEBSOCKET_MAX_FRAME_BYTES", "type": "int", "default": 65536 },
+    { "key": "WEBSOCKET_PING_SECONDS", "type": "int", "default": 30 },
+    { "key": "WEBSOCKET_PONG_TIMEOUT_SECONDS", "type": "int", "default": 10 },
+    { "key": "WEBSOCKET_ALLOWED_ORIGINS", "default": "" }
+  ]
+}

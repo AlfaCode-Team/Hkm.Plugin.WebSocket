@@ -1,0 +1,10 @@
+<Solution>
+  <!--
+    One project. The solution file exists so `dotnet build` in the repository
+    root has something unambiguous to build, and so an IDE opens the repository
+    rather than the .csproj.
+  -->
+  <Folder Name="/src/">
+    <Project Path="src/Hkm.Plugin.WebSocket/Hkm.Plugin.WebSocket.csproj" />
+  </Folder>
+</Solution>

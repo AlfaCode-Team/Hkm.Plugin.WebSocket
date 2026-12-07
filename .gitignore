@@ -1,0 +1,45 @@
+## Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+artifacts/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Rider / VS / VS Code
+.idea/
+.vs/
+.vscode/
+*.DotSettings.user
+
+## NuGet — this solution has zero package dependencies, but a restore still
+## writes these when a tool pulls one in. They are never committed.
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+
+## Settings files. A .env may hold a real secret, so it is never committed; the
+## .env.example that documents the KEYS is.
+.env
+.env.local
+!.env.example
+
+## Test and coverage output
+TestResults/
+*.trx
+*.coverage
+coverage*.xml
+coverage*.json
+
+## macOS / Windows noise
+.DS_Store
+Thumbs.db
+desktop.ini

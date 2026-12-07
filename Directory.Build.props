@@ -1,0 +1,196 @@
+<Project>
+
+  <!--
+    Shared build settings for every project in the Gated Demand Architecture
+    kernel for .NET.
+
+    TargetFramework lives HERE and nowhere else: changing the whole solution's
+    framework is a one-line edit. net10.0 is the current LTS and is what the
+    Homebrew "dotnet-sdk" cask installs today.
+
+    The kernel itself is UI-AGNOSTIC and targets plain net10.0 (not
+    net10.0-windows), so it compiles and its tests run on macOS and Linux as
+    well as Windows. Only a project that actually references WPF/WinForms needs
+    to override TargetFramework to net10.0-windows and set UseWPF / UseWindowsForms.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!--
+      RUN ON A NEWER MAJOR RUNTIME THAN THE ONE TARGETED.
+
+      The default policy refuses to cross a major version: an app built for
+      net10.0 will not start on a machine that has only the .NET 11 runtime, and
+      says so with a download link rather than a hint that the two are
+      compatible. That is not hypothetical here — a Homebrew upgrade of the SDK
+      replaced the .NET 10 runtime with 11, and every sample and the entire test
+      suite stopped starting while still compiling perfectly, because the
+      TARGETING pack survived in the NuGet cache and only the RUNTIME went away.
+
+      This affects executables only. A library has no runtimeconfig.json, so
+      nothing here reaches a consumer of the packages: an application that
+      references them still chooses its own policy, which is where that choice
+      belongs.
+    -->
+    <RollForward>Major</RollForward>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!--
+      Warnings are NOT errors. The kernel's own position (see CLAUDE.md
+      "VERIFICATION") is that a clean static check is weak evidence: it is not
+      worth also making a build fail on an unused variable. Real invariants are
+      enforced at BOOT, by the BootPipeline, where the failure can say what to fix.
+    -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+
+    <Company>AlfacodeTeam</Company>
+    <Authors>AlfacodeTeam</Authors>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+
+  <!--
+    PACKAGING — what a project OUTSIDE this repository consumes.
+
+    Every sample here reaches the kernel by relative ProjectReference, which works
+    only because they share a directory tree. A real application does not: it is
+    built separately, installed separately, and must be able to say "I use the
+    kernel" without holding a copy of its source. That is what packing these
+    projects provides, and it is the ONLY supported way to depend on them from
+    outside.
+
+    NOTHING IS PACKABLE UNLESS IT SAYS SO. The default is off and the kernel and
+    the twelve plugins opt in one by one, because the alternative — on by default,
+    with every sample and test project opting out — means a new sample is
+    published to a feed the first time somebody forgets a line. One of the two
+    mistakes is recoverable.
+  -->
+  <PropertyGroup>
+    <!--
+      ONE VERSION FOR THE WHOLE SET, and that is a decision rather than laziness.
+      A plugin references the kernel and other plugins, and .NET resolves those
+      references at BUILD time but binds them at LOAD time: a signature that
+      changed between two independently-versioned packages is not a compile error
+      in the consuming application, it is a MissingMethodException the first time
+      that code path runs. Shipping the set together means the combination a
+      consumer restores is the combination that was built and tested together.
+
+      A project may still override <Version> for a genuine out-of-band fix.
+
+      ACROSS REPOSITORIES THIS IS ENFORCED BY AN EXACT PIN, not by habit.
+      Every first-party PackageReference below is written [$(HkmVersion)],
+      in brackets, which NuGet reads as THAT version and no other. Written
+      without them it would mean "this version or newer", and a restore
+      would be free to pair this plugin with a kernel it was never built
+      against — which is the MissingMethodException above, arriving by a
+      different route now that the set no longer shares a solution.
+    -->
+    <HkmVersion>0.1.0</HkmVersion>
+    <Version>$(HkmVersion)</Version>
+
+    <IsPackable Condition="'$(IsPackable)' == ''">false</IsPackable>
+
+    <!--
+      Anything that depends on IsPackable lives in Directory.Build.targets, not
+      here. This file is imported BEFORE the project body, so IsPackable is still
+      empty at this point and a condition on it is silently false — which is
+      exactly how the documentation file came to be missing from the first set of
+      packages that were built and looked fine.
+    -->
+    <PackageTags>gda;gated-demand-architecture;kernel;plugin;no-dependencies</PackageTags>
+
+    <!--
+      WHAT A FEED PAGE SHOWS, and what a consumer needs in order to trust the
+      package. A feed is the first and often the only place someone meets this
+      code: with no project url and no repository there is no way from the page
+      back to the source, and a package with no declared licence is one a
+      corporate policy scanner refuses outright.
+
+      The repository name and the project name are the same string by
+      construction (one plugin, one repository, named after the package), so
+      this is derived rather than written out twelve times and kept in step by
+      hand.
+
+      MSBuildProjectName, NOT AssemblyName. This file is imported BEFORE the
+      project body, so AssemblyName (which the .csproj sets) is still empty
+      here and the url silently becomes the organisation root with nothing
+      after it. The package builds, the feed page looks populated, and every
+      "Project website" link lands on the wrong page. MSBuildProjectName is
+      intrinsic and derived from the file name, so it is known this early.
+    -->
+    <PackageProjectUrl>https://github.com/AlfaCode-Team/$(MSBuildProjectName)</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AlfaCode-Team/$(MSBuildProjectName)</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <!--
+      Repository-relative paths in the PDB. Without it the embedded paths name
+      the build agent's home directory, which is noise to a consumer stepping
+      through and a small leak besides.
+    -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!--
+      A package carries no symbols and no source by default, so a consumer
+      stepping into kernel code gets a decompiler. These two put the real thing
+      in the .snupkg instead; they cost nothing at run time.
+    -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <!--
+    A PLUGIN'S PACKAGE DESCRIPTION IS READ FROM ITS module.json.
+
+    module.json is the single source of truth for what a plugin solves, and the
+    description a consumer reads on a feed is the same sentence. Copying it into
+    the .csproj would make twelve places for it to drift, and the one that drifts
+    is always the one nobody opens. A project that sets its own Description — the
+    kernel, which has no module.json — keeps it.
+  -->
+  <PropertyGroup Condition="'$(Description)' == '' AND Exists('$(MSBuildProjectDirectory)/module.json')">
+    <_HkmModuleJson>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/module.json'))</_HkmModuleJson>
+    <Description>$([System.Text.RegularExpressions.Regex]::Match($(_HkmModuleJson), '&quot;description&quot;\s*:\s*&quot;([^&quot;]*)&quot;').Groups.get_Item(1).Value)</Description>
+  </PropertyGroup>
+
+  <!--
+    ZERO THIRD-PARTY DEPENDENCIES, ENFORCED.
+
+    "Pure C#, no dependencies" is the design constraint, so the build checks it
+    rather than leaving it to reviewer memory. Base Class Library only:
+    System.Text.Json, System.Reflection and friends ship with the runtime and
+    are reached through FrameworkReference, not PackageReference.
+
+    THE FIRST-PARTY PACKAGES ARE EXEMPT, and that exemption is what the split
+    into one-repository-per-plugin costs. Inside the original solution a plugin
+    reached the kernel by relative ProjectReference and this check could refuse
+    every PackageReference without qualification. A plugin in its own repository
+    has no such path: the kernel arrives as a package or it does not arrive. So
+    the rule is narrowed to what it was always defending — nothing from OUTSIDE
+    this platform — and AlfacodeTeam.* and Hkm.Plugin.* are allowed through.
+
+    Set <AllowNuGetDependencies>true</AllowNuGetDependencies> in a project that
+    genuinely needs a third-party package (a port ADAPTER binding a vendor SDK
+    is the legitimate case — the kernel defines the interface, the adapter may
+    use whatever it must).
+  -->
+  <ItemGroup Condition="'$(AllowNuGetDependencies)' != 'true'">
+    <_HkmForeignPackage Include="@(PackageReference)"
+                        Condition="!$([System.String]::Copy('%(Identity)').StartsWith('AlfacodeTeam.')) AND !$([System.String]::Copy('%(Identity)').StartsWith('Hkm.Plugin.'))" />
+  </ItemGroup>
+
+  <Target Name="AssertNoNuGetDependencies"
+          BeforeTargets="CoreCompile"
+          Condition="'$(AllowNuGetDependencies)' != 'true'">
+    <Error Condition="'@(_HkmForeignPackage)' != ''"
+           Text="$(MSBuildProjectName) declares a third-party NuGet PackageReference (@(_HkmForeignPackage, ', ')). This platform is Base Class Library only; AlfacodeTeam.* and Hkm.Plugin.* are the only packages a plugin may reference. If this project is a port ADAPTER that must bind a vendor SDK, set &lt;AllowNuGetDependencies&gt;true&lt;/AllowNuGetDependencies&gt; in its .csproj and say why in a comment." />
+  </Target>
+
+</Project>

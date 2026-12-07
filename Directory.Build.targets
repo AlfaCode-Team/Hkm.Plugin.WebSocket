@@ -1,0 +1,66 @@
+<Project>
+
+  <!--
+    Settings that depend on what a project DECLARED, and so cannot live in
+    Directory.Build.props.
+
+    props is imported before the project body and targets after it. A property
+    the project sets — IsPackable here — is still empty during props, so a
+    condition on it there is quietly false rather than wrong-looking. That is not
+    hypothetical: the first version of the packaging put the documentation-file
+    switch in props, every package built without a .xml beside its .dll, and
+    nothing failed. This file exists so that class of mistake has somewhere
+    correct to go.
+  -->
+
+  <!--
+    XML DOCUMENTATION IS SHIPPED, for packable projects only.
+
+    The documentation file is off solution-wide, because nothing inside this tree
+    reads it. A CONSUMER does: the remarks on these types are where the reasoning
+    lives — why a launchd job's KeepAlive is SuccessfulExit=false, why installing
+    a trust certificate is never automatic — and without the .xml beside the .dll
+    none of it reaches their editor, which is the one place they will be standing
+    when it matters. CS1591 is suppressed because "missing XML comment" on an
+    obvious member is not worth a warning; the comments that carry an argument
+    are already written.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+
+    <!--
+      DocumentationFile IS SET EXPLICITLY, and the switch above is not enough on
+      its own. The SDK derives this path from GenerateDocumentationFile in a
+      property group that has already been evaluated by the time this file is
+      imported, so setting only the switch leaves the path empty and the compiler
+      writes no documentation at all — a build that succeeds, a package that looks
+      complete, and no .xml in it. The SDK's own derivation is guarded on this
+      being empty, so naming it here wins without fighting anything.
+
+      It points at OutputPath and not the intermediate directory, because that is
+      where pack looks for it: the copy from obj/ to bin/ is arranged by the same
+      early property group that was missed, so a documentation file written to
+      obj/ is produced, never copied, and then reported by pack as a file that
+      does not exist.
+    -->
+    <DocumentationFile Condition="'$(DocumentationFile)' == ''">$(OutputPath)$(AssemblyName).xml</DocumentationFile>
+  </PropertyGroup>
+
+  <!--
+    THE PACKAGE CARRIES THIS REPOSITORY'S README.
+
+    In the original single solution this pointed at plugins/README.md, the one
+    document describing all twelve. That document is a guide to the SET and
+    stayed with the kernel; it is linked from the readme below rather than
+    copied twelve times.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+</Project>

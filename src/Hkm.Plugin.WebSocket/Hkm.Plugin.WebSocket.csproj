@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- websocket.protocol — the RFC 6455 handshake and frame codec, on an HTTP connection. -->
+  <PropertyGroup>
+    <RootNamespace>Hkm.Plugin.WebSocket</RootNamespace>
+    <AssemblyName>Hkm.Plugin.WebSocket</AssemblyName>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AlfacodeTeam.ServicePlatform.Kernel" Version="[$(HkmVersion)]" />
+    <PackageReference Include="Hkm.Plugin.Http" Version="[$(HkmVersion)]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="module.json" LogicalName="module.json" />
+  </ItemGroup>
+
+</Project>
